@@ -89,7 +89,7 @@ ul.clean{margin:4px 0;padding-left:20px;font-size:13px}
 </head>
 <body>
 <header>
-  <h1>普圓法會-公關輔助劃位器 <span style="font-size:11px;font-weight:400;color:var(--muted);letter-spacing:0;margin-left:6px">第 58 版 · 2026-10-24 更新</span></h1>
+  <h1>普圓法會-公關輔助劃位器 <span style="font-size:11px;font-weight:400;color:var(--muted);letter-spacing:0;margin-left:6px">v6.0 · 2026-11-09 更新</span></h1>
   <div class="sub">資料只在你的瀏覽器處理，不上傳、不儲存；請在第 5 步下載結果，關掉視窗就清空。</div>
   <div class="row" style="margin-top:8px;gap:8px"><button id="recsave" title="把你改過的身分、波次、座位位置、男眾座位區存成一個 Excel 檔（檔名自動帶本場名稱、日期、時間），改版或下次可以載回來">💾 儲存調整紀錄</button><button id="recload" title="載入之前存的調整紀錄（Excel 或舊的 .json 都可以；要先上傳第 ①②個檔案）">📂 載入調整紀錄</button><input type="file" id="recfile" accept=".xlsx,.json,application/json" style="display:none"><span class="hint" id="recmsg"></span></div>
 </header>
@@ -685,6 +685,8 @@ function collectRegistration(wb, only) {
   });
   return { rows, all, structured, hasReg, sheets };
 }
+/* 關聯親眷括號寫「學員·執事」：是來當義工的學員，不是親眷 */
+const studentVol = (tag) => /學員/.test(tag || '') && /學員\s*[·．.、\/,，\s+＋]+\S/.test(tag || '');
 function parseKin(raw) {
   return (raw || '').split(/[、,，;；\/\n]+/).map((x) => x.trim()).filter(Boolean).map((x) => {
     const m = x.match(/^(.*?)\s*[\(（]([^)）]*)[\)）]\s*$/);
@@ -754,6 +756,7 @@ function applyRegistration() {
         const pi = S.roster.findIndex((q) => q.name === x.name && matched.has(q.name));
         if (names.has(k.name)) { if (matched.has(k.name)) S.regByName[k.name] = { name: k.name, reg: true, duty: d, kin: '', student: /學員/.test(k.tag) }; return; }
         if (pi < 0) return;
+        if (studentVol(k.tag)) return; // 關聯學員來當義工（例如「胡維桓(學員·司儀)」）、又不是功德主：不列進排序、不排座位、不給燈
         let at = pi + 1; while (at < S.roster.length && !S.roster[at].seq && S.roster[at].attend) at++;
         const q = S.roster[pi];
         S.roster.splice(at, 0, { seq: '', name: k.name, category: '', gender: q.gender === '女' ? '男' : q.gender === '男' ? '女' : '', chair: false, note: '', notes: '', kin: [], seatwith: '', attend: true });
@@ -852,7 +855,8 @@ function autoPlan() {
     const nxt = att[i + 1];
     const reg = (S.regByName || {})[r.name] || {};
     const duty = reg.duty || '';
-    const kin = parseKin(reg.kin).filter((k) => !/功德主/.test(k.tag) && !att.some((x) => x.name === k.name)).map((k) => k.name);
+    const kinAll = parseKin(reg.kin).filter((k) => !/功德主/.test(k.tag) && !att.some((x) => x.name === k.name));
+    const kin = kinAll.filter((k) => !studentVol(k.tag)).map((k) => k.name); // 「(學員·執事)」的學員也當關聯親眷列出，但不算進預設代供／留在波次的判斷
     // 有義工執事＝預設不排座位、事前供燈（不進波次）。例外：有親眷一起來（關聯親眷、同戶的人）→留在原來的波次：關聯親眷→代供；攝影／錄影→代供（要選代供人）；其他→上台供燈，等他自己選代供或自行供燈
     const student = !!reg.student && !r.seq; // 關聯親眷寫「(學員·司儀)」、又不是自己有席次的功德主：只是來當義工，不排座位、不給燈
     const hasFam = kin.length > 0 || attached || !!(nxt && !nxt.seq && nxt.attend && !((S.regByName || {})[nxt.name] || {}).student); // 有親眷：關聯親眷，或同戶有人（伉儷、眷屬）一起來
@@ -862,7 +866,7 @@ function autoPlan() {
     const auto = duty ? { vol: '義工', nw: false, er: /二壇/.test(duty) || ne.self, mode: mode0, proxy: mode0 === '代供' && kin.length ? kin[0] : '' }
       : ne.self ? { vol: '義工', nw: false, er: true, mode: '上台供燈', proxy: '' }
       : (/備燈/.test(r.notes || '') && /(不唱名|不胸花|不隨(功德)?波次)/.test(r.notes || '')) ? { seatOnly: true, vol: '', mode: '', proxy: '' } : {}; // 備註寫「要排位子、備燈／不唱名、不隨功德波次、不胸花」＝自行供燈入座
-    const p = toPerson(Object.assign({}, r, auto, ed), { category: r.category || (r.seq ? '' : lastHead), attached, noAutoSpouse: !!(nxt && !nxt.seq) || !r.seq || !!(S.noSpouse || {})[r.name] || regLoaded(), kin, duty });
+    const p = toPerson(Object.assign({}, r, auto, ed), { category: r.category || (r.seq ? '' : lastHead), attached, noAutoSpouse: !!(nxt && !nxt.seq) || !r.seq || !!(S.noSpouse || {})[r.name] || regLoaded(), kin: kinAll.map((k) => k.name), duty });
     if (p.vol && !p.mode) p.mode = '上台供燈';
     people.push(p);
   });
@@ -1969,15 +1973,14 @@ function orderRemark(r) {
   const p = [];
   if (r.duty && r.duty !== '關照親眷') p.push(r.duty);
   if (r.er && !/二壇/.test(r.duty || '')) p.push('二壇');
-  if (r.duty === '關照親眷') p.push(r.proxyFor ? '關照親眷' : r.selfLamp ? '關照親眷、自行供燈（需備燈）' : '關照親眷、不上台供燈');
+  if (r.duty === '關照親眷' && !r.proxyFor && !r.selfLamp) p.push('親眷');
   if (r.proxyFor) p.push(`代供${r.proxyFor}`);
   if (r.vol === '義工入座') p.push('義工入座');
-  if (r.seatOnly) p.push(...(r.selfLamp ? [] : ['自行供燈（需備燈）']), '不唱名', '不胸花');
+  if (r.seatOnly) p.push('不唱名', '不胸花'); // 供燈順序欄已寫「自行供燈」，備註不再重複
   if (r.vol && r.mode === '代供') p.push(`${r.proxy || '?'}代供`);
   if (r.vol && r.mode === '不供燈') p.push('不供燈');
   if ((S.absentKin || {})[r.name]) p.push(`${S.absentKin[r.name]}的親眷（本人未到）`);
   if (!p.length && r.vol) p.push('義工');
-  if (repTag(r.name)) p.push(repTag(r.name));
   return [...new Set(p)].join('、');
 }
 /* 把供燈順序填進使用者樣板的「供燈排序表」：波次合併儲存格、伉儷合併、先行供燈放最後 */
@@ -2159,11 +2162,10 @@ function addOrderSheet(wb) {
     n++;
     let remark = r.duty || '';
     if (r.er && !/二壇/.test(remark)) remark = (remark ? remark + '、' : '') + '二壇';
-    if (r.noLamp) remark = (remark ? remark + '、' : '') + (r.selfLamp ? '自行供燈（需備燈）、不唱名、不胸花' : '不上台供燈');
+    if (r.noLamp) remark = (remark ? remark + '、' : '') + (r.selfLamp ? '不唱名、不胸花' : '不上台供燈');
     if (r.proxyFor) remark = (remark ? remark + '、' : '') + `代供 ${r.proxyFor}`;
     if (r.vol === '義工') remark = (remark ? remark + '、' : '') + (r.mode === '事前供燈' ? '事前供燈' : r.mode === '代供' ? `${r.proxy || ''} 代供` : r.mode === '不供燈' ? '義工不供燈' : '義工隨波');
     else if (r.vol === '義工入座') remark = (remark ? remark + '、' : '') + '義工入座' + (r.mode === '事前供燈' ? '、事前供燈' : r.mode === '代供' ? `、${r.proxy || ''} 代供` : r.mode === '不供燈' ? '、不供燈' : '');
-    if (repTag(r.name)) remark = (remark ? remark + '、' : '') + repTag(r.name);
     const w = r.wave && r.wave !== prev ? r.wave : ''; if (r.wave) prev = r.wave;
     const row = ws.addRow([n, r.attached ? '' : r.category, r.name, remark, w]);
     if (w) row.eachCell((c) => (c.border = { top: { style: 'medium', color: { argb: 'FF8A5A2B' } } }));

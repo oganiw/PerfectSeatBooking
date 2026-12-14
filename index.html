@@ -89,7 +89,7 @@ ul.clean{margin:4px 0;padding-left:20px;font-size:13px}
 </head>
 <body>
 <header>
-  <h1>普圓法會-公關輔助劃位器 <span style="font-size:11px;font-weight:400;color:var(--muted);letter-spacing:0;margin-left:6px">v6.0 · 2026-11-09 更新</span></h1>
+  <h1>普圓法會-公關輔助劃位器 <span style="font-size:11px;font-weight:400;color:var(--muted);letter-spacing:0;margin-left:6px">v6.2 · 2026-12-14 更新</span></h1>
   <div class="sub">資料只在你的瀏覽器處理，不上傳、不儲存；請在第 5 步下載結果，關掉視窗就清空。</div>
   <div class="row" style="margin-top:8px;gap:8px"><button id="recsave" title="把你改過的身分、波次、座位位置、男眾座位區存成一個 Excel 檔（檔名自動帶本場名稱、日期、時間），改版或下次可以載回來">💾 儲存調整紀錄</button><button id="recload" title="載入之前存的調整紀錄（Excel 或舊的 .json 都可以；要先上傳第 ①②個檔案）">📂 載入調整紀錄</button><input type="file" id="recfile" accept=".xlsx,.json,application/json" style="display:none"><span class="hint" id="recmsg"></span></div>
 </header>
@@ -222,7 +222,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
 
   /* 2) 切波次
-     - 一波＝實際上台 4 人（伉儷都算；先行供燈、代供者不算）
+     - 一波＝實際上台 4 人（伉儷都算；自行供燈、代供者不算）
      - 中台總功德主：一波一人
      - 中台副總、精舍總：每波最多 4 人，且這個項目結束就收波（不跟下一個項目混）
      - 之後連續每波 4 人，項目可混波 */
@@ -230,22 +230,22 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const cap = (cat, wn) => (rules.waveCaps && wn != null && rules.waveCaps[wn] != null ? rules.waveCaps[wn] : rules.catCap && rules.catCap[cat] != null ? rules.catCap[cat] : rules.waveDefault);
     const cutCats = rules.cutAfterCats || [];
     let w = 1, cnt = 0, wcap = null, prevCat = null;
-    const lampN = (x) => x.members.filter((m) => !m.noLamp && m.volunteer !== '先行' && (m.volunteer !== '代供' || rules.proxyCounts)).length;
+    const lampN = (x) => x.members.filter((m) => !m.noLamp && m.volunteer !== '自行' && (m.volunteer !== '代供' || rules.proxyCounts)).length;
     for (let ui = 0; ui < units.length; ui++) {
       let u = units[ui];
       let cat = (u.head.category || '').trim();
-      let inWave = u.members.filter((m) => !m.noLamp && m.volunteer !== '先行' && (m.volunteer !== '代供' || rules.proxyCounts));
+      let inWave = u.members.filter((m) => !m.noLamp && m.volunteer !== '自行' && (m.volunteer !== '代供' || rules.proxyCounts));
       // 莊嚴以後（不在「收波」項目內）：這一戶放不下、這一波還有空位，就把後面放得下的人往上遞補
       if (rules.noOverflow && rules.backfill !== false && inWave.length > 1 && cnt > 0 && !cutCats.includes(cat) && !(prevCat && cutCats.includes(prevCat)) && cnt + inWave.length > (wcap != null ? wcap : cap(cat, w))) {
         const room = (wcap != null ? wcap : cap(cat, w)) - cnt;
         let j = -1;
         for (let k = ui + 1; k < units.length; k++) { const n = lampN(units[k]); if (n >= 1 && n <= room && !cutCats.includes((units[k].head.category || '').trim())) { j = k; break; } }
-        if (j > 0) { const [mv] = units.splice(j, 1); units.splice(ui, 0, mv); u = mv; cat = (u.head.category || '').trim(); inWave = u.members.filter((m) => !m.noLamp && m.volunteer !== '先行' && (m.volunteer !== '代供' || rules.proxyCounts)); }
+        if (j > 0) { const [mv] = units.splice(j, 1); units.splice(ui, 0, mv); u = mv; cat = (u.head.category || '').trim(); inWave = u.members.filter((m) => !m.noLamp && m.volunteer !== '自行' && (m.volunteer !== '代供' || rules.proxyCounts)); }
       }
 
       if (cnt > 0 && prevCat && cutCats.includes(prevCat) && cat !== prevCat) { w++; cnt = 0; wcap = null; }
       if (rules.noOverflow && inWave.length > 1 && cnt > 0 && cnt + inWave.length > (wcap != null ? wcap : cap(cat, w))) { w++; cnt = 0; wcap = null; } // 整戶放不下就收短這一波，不讓一波變 5 人
-      u.members.forEach((m) => (m.wave = m.volunteer === '先行' || m.noLamp ? null : w));
+      u.members.forEach((m) => (m.wave = m.volunteer === '自行' || m.noLamp ? null : w));
       u.wave = w;
       prevCat = cat;
       if (!inWave.length) continue;
@@ -822,7 +822,7 @@ function engineRules() {
 }
 const TBL_FS = 16; // 供燈／胸花統計表的字級
 const kinNoSeat = (r) => !!r.kinOf && r.duty === '關照親眷' && !r.proxyFor && !r.seatKin;
-function volCode(r) { return r.seatOnly ? '先行' : !r.vol ? (kinNoSeat(r) ? '親眷' : '') : r.mode === '事前供燈' ? '先行' : r.mode === '代供' ? '代供' : '隨波'; }
+function volCode(r) { return r.seatOnly ? '自行' : !r.vol ? (kinNoSeat(r) ? '親眷' : '') : r.mode === '事前供燈' ? '自行' : r.mode === '代供' ? '代供' : '隨波'; }
 const MODES = ['上台供燈', '事前供燈', '代供', '不供燈'];
 const isUp = (r) => !r.noLamp && !r.seatOnly && !(r.vol && r.mode !== '上台供燈');
 /* 備註欄的職稱：全場只有一位「會長」，另有多位「副會長」（排座位用） */
@@ -861,7 +861,7 @@ function autoPlan() {
     const student = !!reg.student && !r.seq; // 關聯親眷寫「(學員·司儀)」、又不是自己有席次的功德主：只是來當義工，不排座位、不給燈
     const hasFam = kin.length > 0 || attached || !!(nxt && !nxt.seq && nxt.attend && !((S.regByName || {})[nxt.name] || {}).student); // 有親眷：關聯親眷，或同戶有人（伉儷、眷屬）一起來
     const erDuty = /二壇/.test(duty) || noteEr(r).self;
-    const mode0 = student ? '不供燈' : kin.length ? '代供' : (hasFam || erDuty) ? (/(攝影|錄影|攝像)/.test(duty) ? '代供' : '上台供燈') : '事前供燈';
+    const mode0 = student ? '不供燈' : /助唱/.test(duty) ? '上台供燈' : kin.length ? '代供' : (hasFam || erDuty) ? (/(攝影|錄影|攝像)/.test(duty) ? '代供' : '上台供燈') : '事前供燈';
     const ne = noteEr(r); ne.kinEr.forEach((k) => { S.noteKinEr[k] = true; });
     const auto = duty ? { vol: '義工', nw: false, er: /二壇/.test(duty) || ne.self, mode: mode0, proxy: mode0 === '代供' && kin.length ? kin[0] : '' }
       : ne.self ? { vol: '義工', nw: false, er: true, mode: '上台供燈', proxy: '' }
@@ -938,7 +938,7 @@ function resortByWave(initial) {
   keyed.sort((a, b) => a.rk - b.rk || (initial ? 0 : a.k - b.k) || a.i - b.i);
   S.rows = [].concat(...keyed.map((x) => x.u));
 }
-/* 代供人：被選為代供人的眷屬要有座位、進波次；沒在名單裡的代供人（例如先生）自動加成同戶一列 */
+/* 代供人：被選為代供人的眷屬要有座位、進波次；沒在名單裡的代供人（例如同修）自動加成同戶一列 */
 function syncProxies() {
   const prox = new Map();
   S.rows.forEach((r) => { if (r.vol && r.mode === '代供' && r.proxy) prox.set(r.proxy, r); });
@@ -1238,7 +1238,7 @@ function step3() {
             else if (v === 'v_seat' || v === 'v_noseat' || v === 'er_noseat') { if (r.mode === '事前供燈' && !r.wave) r.mode = '上台供燈'; }
             if (r.seatOnly) { r.wave = null; r.mode = ''; r.proxy = ''; }
           } else r[k] = el.value.trim ? el.value.trim() : el.value;
-          if (k === 'vol') { if (r.vol && !r.mode) r.mode = /(心燈|司儀|助唱)/.test(r.note + r.duty) ? '事前供燈' : '上台供燈'; if (!r.vol) { r.mode = ''; r.proxy = ''; } }
+          if (k === 'vol') { if (r.vol && !r.mode) r.mode = /(心燈|司儀)/.test(r.note + r.duty) ? '事前供燈' : '上台供燈'; if (!r.vol) { r.mode = ''; r.proxy = ''; } }
           if (k === 'mode' && r.mode !== '代供') r.proxy = '';
           if (r.seatOnly) r.wave = null;
           if (r.vol && (r.mode === '事前供燈' || r.mode === '不供燈')) r.wave = null; // 不入波次：數字清掉
@@ -1292,10 +1292,10 @@ function step3() {
     const span = (x) => { const s = unitsIdx[x], e = x + 1 < unitsIdx.length ? unitsIdx[x + 1] : S.rows.length; return [s, e]; };
     const [as, ae] = span(u), [bs, be] = span(t);
     const A = S.rows.slice(as, ae), B = S.rows.slice(bs, be);
-    if (unitRank(A) !== unitRank(B)) { // 先行供燈／親眷／不供燈／不入波次 這幾組是固定排在最後的，不能互相越過
-      const nm = (x) => ['', '先行供燈（義工）', '關照親眷', '不供燈（義工）', '不入波次'][x] || '一般功德主（有波次）';
+    if (unitRank(A) !== unitRank(B)) { // 自行供燈／親眷／不供燈／不入波次 這幾組是固定排在最後的，不能互相越過
+      const nm = (x) => ['', '自行供燈（義工）', '關照親眷', '不供燈（義工）', '不入波次'][x] || '一般功德主（有波次）';
       const m = document.getElementById('mvmsg') || (() => { const e = document.createElement('div'); e.id = 'mvmsg'; e.className = 'note warn'; $('#chk').before(e); return e; })();
-      m.textContent = `「${A[0].name}」是「${nm(unitRank(A))}」，不能移到「${nm(unitRank(B))}」那一組；這幾組的順序是固定的（有波次→先行供燈→關照親眷→不供燈→不入波次），同一組裡可以上下移。`;
+      m.textContent = `「${A[0].name}」是「${nm(unitRank(A))}」，不能移到「${nm(unitRank(B))}」那一組；這幾組的順序是固定的（有波次→自行供燈→關照親眷→不供燈→不入波次），同一組裡可以上下移。`;
       clearTimeout(m._t); m._t = setTimeout(() => m.remove(), 6000); return;
     }
     const lo = Math.min(as, bs), hi = Math.max(ae, be);
@@ -1831,7 +1831,7 @@ function fillSidePanels(ws, mode) {
   const vols = S.rows.filter((r) => r.vol && r.mode !== '不供燈');
   if (mode === 'heart') {
     // 心燈版跟師父版右邊用同一份「義工供燈波次」（只列跟著波次上台的義工）；不顯示事前供燈名單
-    let ph = 0, pc = 0; ws.eachRow((row, rn) => row.eachCell((c) => { if (!ph && /義工先行供燈/.test(cv(c))) { ph = rn; pc = c.col; } }));
+    let ph = 0, pc = 0; ws.eachRow((row, rn) => row.eachCell((c) => { if (!ph && /義工(先行|自行)供燈/.test(cv(c))) { ph = rn; pc = c.col; } }));
     if (ph) { for (let r = ph; r <= ph + 8; r++) { const c = ws.getRow(r).getCell(pc), t = cv(c).trim(); if (r > ph && t && !(PH.test(t) || /姓名\/義工/.test(t))) break; c.value = null; } }
     fillSlots(ws, /義工供燈波次/, S.rows.filter((r) => r.vol === '義工' && r.mode === '上台供燈').map(volLine), 13);
     fillCounts(ws);
@@ -1983,13 +1983,13 @@ function orderRemark(r) {
   if (!p.length && r.vol) p.push('義工');
   return [...new Set(p)].join('、');
 }
-/* 把供燈順序填進使用者樣板的「供燈排序表」：波次合併儲存格、伉儷合併、先行供燈放最後 */
+/* 把供燈順序填進使用者樣板的「供燈排序表」：波次合併儲存格、伉儷合併、自行供燈放最後 */
 function fillOrderSheet(ws) {
   const st = {}; ['A', 'B', 'C', 'D', 'E'].forEach((c) => (st[c] = jcl(ws.getCell(c + '3').style)));
   const h3 = ws.getRow(3).height || 29;
   (ws.model.merges || []).slice().forEach((m) => { const r1 = +m.match(/\d+/)[0]; if (r1 >= 3 && /^[A-E]/.test(m)) { try { ws.unMergeCells(m); } catch (e) {} } });
   for (let r = 3; r <= Math.max(60, 3 + S.rows.length + 5); r++) ['A', 'B', 'C', 'D', 'E'].forEach((c) => { const x = ws.getCell(c + r); x.value = null; });
-  // 分組：整戶 → 主排序／先行供燈／不供燈
+  // 分組：整戶 → 主排序／自行供燈／不供燈
   const units = []; S.rows.forEach((r) => { if (r.attached && units.length) units[units.length - 1].push(r); else units.push([r]); });
   const main = [], pre = [], none = [], sonly = [], kinSelf = [];
   units.forEach((u) => {
@@ -2140,7 +2140,7 @@ function addChartSheetPlain(wb, title, mode) {
   let rowN = 3 + g.rr.length * 3 + 1;
   if (mode === 'heart') {
     const pre = S.rows.filter((r) => r.vol && (r.mode === '事前供燈' || r.mode === '代供'));
-    ws.getCell(rowN, 2).value = '義工先行供燈（事前供燈／代供，唱名）'; ws.getCell(rowN, 2).font = { bold: true }; rowN++;
+    ws.getCell(rowN, 2).value = '義工自行供燈（事前供燈／代供，唱名）'; ws.getCell(rowN, 2).font = { bold: true }; rowN++;
     pre.forEach((r) => { ws.getCell(rowN, 2).value = r.name + (r.mode === '代供' ? `（${r.proxy || '?'} 代供）` : '（事前供燈）'); rowN++; });
     rowN++;
     const reps = S.extras.filter((x) => x.role === '班級供燈代表' && x.name);

@@ -89,7 +89,7 @@ ul.clean{margin:4px 0;padding-left:20px;font-size:13px}
 </head>
 <body>
 <header>
-  <h1>普圓法會-公關輔助劃位器 <span style="font-size:11px;font-weight:400;color:var(--muted);letter-spacing:0;margin-left:6px">v6.3 · 2026-12-14 更新</span></h1>
+  <h1>普圓法會-公關輔助劃位器 <span style="font-size:11px;font-weight:400;color:var(--muted);letter-spacing:0;margin-left:6px">v6.4 · 2026-12-14 更新</span></h1>
   <div class="sub">資料只在你的瀏覽器處理，不上傳、不儲存；請在第 5 步下載結果，關掉視窗就清空。</div>
   <div class="row" style="margin-top:8px;gap:8px"><button id="recsave" title="把你改過的身分、波次、座位位置、男眾座位區存成一個 Excel 檔（檔名自動帶本場名稱、日期、時間），改版或下次可以載回來">💾 儲存調整紀錄</button><button id="recload" title="載入之前存的調整紀錄（Excel 或舊的 .json 都可以；要先上傳第 ①②個檔案）">📂 載入調整紀錄</button><input type="file" id="recfile" accept=".xlsx,.json,application/json" style="display:none"><span class="hint" id="recmsg"></span></div>
 </header>
@@ -468,7 +468,7 @@ const S = {
   roster: [], extras: [], event: '', follow: false,
   cfg: { order: DEFAULT_ORDER.slice(), cap1: 1, waveDefault: 4, cut: ['中台總功德主', '中台副總功德主', '精舍總功德主'] },
   edits: {}, marks: {},
-  rows: [], assign: null, seatLayout: null, warnings: [], unseated: [], sel: null, view: 'total', tool: 'swap', regInfo: '', companions: {},
+  rows: [], assign: null, seatLayout: null, warnings: [], unseated: [], sel: null, view: 'heart', tool: 'swap', regInfo: '', companions: {},
 };
 
 /* ---------------- xlsx reading helpers ---------------- */

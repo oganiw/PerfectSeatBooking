@@ -89,7 +89,7 @@ ul.clean{margin:4px 0;padding-left:20px;font-size:13px}
 </head>
 <body>
 <header>
-  <h1>普圓法會-公關輔助劃位器 <span style="font-size:11px;font-weight:400;color:var(--muted);letter-spacing:0;margin-left:6px">v6.2 · 2026-12-14 更新</span></h1>
+  <h1>普圓法會-公關輔助劃位器 <span style="font-size:11px;font-weight:400;color:var(--muted);letter-spacing:0;margin-left:6px">v6.3 · 2026-12-14 更新</span></h1>
   <div class="sub">資料只在你的瀏覽器處理，不上傳、不儲存；請在第 5 步下載結果，關掉視窗就清空。</div>
   <div class="row" style="margin-top:8px;gap:8px"><button id="recsave" title="把你改過的身分、波次、座位位置、男眾座位區存成一個 Excel 檔（檔名自動帶本場名稱、日期、時間），改版或下次可以載回來">💾 儲存調整紀錄</button><button id="recload" title="載入之前存的調整紀錄（Excel 或舊的 .json 都可以；要先上傳第 ①②個檔案）">📂 載入調整紀錄</button><input type="file" id="recfile" accept=".xlsx,.json,application/json" style="display:none"><span class="hint" id="recmsg"></span></div>
 </header>
@@ -2197,6 +2197,14 @@ function seatsFromAssign() {
   return L.seats.filter((s) => S.assign[s.code]).sort((a, b) => a.r - b.r || a.c - b.c)
     .map((s) => { const a = S.assign[s.code]; return { name: a.name, seat: normSeat(s.code), label: a.kin ? '保留' : xlLabel(a.label) }; });
 }
+/* 每個人的供燈波次（同供燈排序表：一戶以實際上台那位的波次為準；自行供燈、親眷、不供燈等沒有波次的留空） */
+function waveByName() {
+  const m = new Map(); if (!S.rows) return m;
+  let hi = -1; const uw = {};
+  S.rows.forEach((r, i) => { if (!r.attached || hi < 0) { hi = i; uw[hi] = null; } if (r.wave && isUp(r) && !uw[hi]) uw[hi] = r.wave; });
+  hi = -1; S.rows.forEach((r, i) => { if (!r.attached || hi < 0) hi = i; if (uw[hi] && !r.seatOnly && !(r.kinOf && !r.proxyFor && !r.companion)) m.set(r.name, uw[hi]); });
+  return m;
+}
 function seatsFromSheet(ws, excl) {
   const out = [];
   ws.eachRow((row, rn) => row.eachCell((c) => {
@@ -2227,7 +2235,7 @@ function step6() {
     <details class="row"><summary>排除字樣（座位下方的格子含這些字就略過）</summary><textarea id="cx" style="min-height:44px">${esc((S.cmpExcl || NAME_EXCL).join('、'))}</textarea></details>
     <div id="cinfo"></div>
     <div class="grid2"><div><div class="row"><button id="cp1">複製「姓名＋座位」</button><button id="cp2">複製只有座位欄</button><button id="cdl">下載 Excel</button></div>
-      <div class="tablewrap" style="max-height:480px"><table><thead><tr><th>序號</th><th>姓名</th><th>座位</th><th>類別標籤</th><th>核對</th></tr></thead><tbody id="ct"></tbody></table></div></div>
+      <div class="tablewrap" style="max-height:480px"><table><thead><tr><th>序號</th><th>姓名</th><th>座位</th><th>波次</th><th>類別標籤</th><th>核對</th></tr></thead><tbody id="ct"></tbody></table></div></div>
       <div><b>線上人名核對（選用）</b><div class="hint">把報到系統的人名貼在這裡（一行一位），右邊會列出每個人的座位；複製「座位」欄貼回線上名單即可。</div>
         <textarea id="co" style="min-height:120px" placeholder="貼上線上人名，一行一位"></textarea>
         <div class="row"><button id="cp3">複製座位欄（貼回線上）</button></div>
@@ -2236,10 +2244,10 @@ function step6() {
   let list = [];
   const draw = () => {
     const names = ($('#co').value || '').split(/\r?\n/).map((x) => x.trim()), online = new Set(names.filter(Boolean));
-    const by = new Map(list.map((x) => [x.name, x.seat]));
+    const by = new Map(list.map((x) => [x.name, x.seat])), wv = S.cmpSrc === '__run' ? waveByName() : new Map();
     const dupN = list.filter((x, i) => list.findIndex((y) => y.name === x.name) !== i).length, dupS = list.filter((x, i) => list.findIndex((y) => y.seat === x.seat) !== i).length;
     $('#cinfo').innerHTML = `<div class="note ${dupN || dupS ? 'warn' : 'ok'}">已排 ${list.length} 人　同名重複 ${dupN}　座位重複 ${dupS}${online.size ? `　線上名單 ${online.size} 人，查無座位 ${[...online].filter((n) => !by.has(n)).length} 人，座位圖有但線上沒有 ${list.filter((x) => !online.has(x.name)).length} 人` : ''}</div>`;
-    $('#ct').innerHTML = list.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(x.seat)}</td><td>${esc(x.label)}</td><td>${online.size ? (online.has(x.name) ? '✔' : '線上名單無此人') : ''}</td></tr>`).join('');
+    $('#ct').innerHTML = list.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(x.seat)}</td><td>${wv.get(x.name) || ''}</td><td>${esc(x.label)}</td><td>${online.size ? (online.has(x.name) ? '✔' : '線上名單無此人') : ''}</td></tr>`).join('');
     $('#cm').innerHTML = names.map((n) => `<tr><td>${esc(n)}</td><td class="${n && !by.has(n) ? 'bad-cell' : ''}">${n ? esc(by.get(n) || '查無座位') : ''}</td></tr>`).join('');
   };
   const load = async () => {
@@ -2253,15 +2261,15 @@ function step6() {
   $('#cp1').onclick = () => copy(list.map((x) => x.name + '\t' + x.seat).join('\n'));
   $('#cp2').onclick = () => copy(list.map((x) => x.seat).join('\n'));
   $('#cp3').onclick = () => { const by = new Map(list.map((x) => [x.name, x.seat])); copy(($('#co').value || '').split(/\r?\n/).map((n) => (n.trim() ? by.get(n.trim()) || '查無座位' : '')).join('\n')); };
-  $('#cdl').onclick = async () => { const wb = new ExcelJS.Workbook(); addSeatTableSheet(wb, list); saveBlob(new Blob([await wb.xlsx.writeBuffer()]), `${fileBase()}座位對照表.xlsx`); };
+  $('#cdl').onclick = async () => { const wb = new ExcelJS.Workbook(); addSeatTableSheet(wb, list, S.cmpSrc === '__run' ? waveByName() : new Map()); saveBlob(new Blob([await wb.xlsx.writeBuffer()]), `${fileBase()}座位對照表.xlsx`); };
   load();
 }
-function addSeatTableSheet(wb, list) {
+function addSeatTableSheet(wb, list, wv = waveByName()) {
   const ws = wb.addWorksheet('座位對照表');
-  const h = ws.addRow(['序號', '姓名', '座位', '類別標籤']); h.font = { bold: true };
-  h.eachCell((c) => (c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1E6D6' } }));
-  list.forEach((x, i) => ws.addRow([i + 1, x.name, x.seat, x.label]));
-  [7, 14, 10, 16].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  const h = ws.addRow(['序號', '姓名', '座位', '波次', '類別標籤']); h.font = { bold: true };
+  h.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1E6D6' } }; c.alignment = { horizontal: 'center' }; });
+  list.forEach((x, i) => { const r = ws.addRow([i + 1, x.name, x.seat, wv.get(x.name) || null, x.label]); r.getCell(4).alignment = { horizontal: 'center' }; });
+  [7, 14, 10, 7, 16].forEach((w, i) => (ws.getColumn(i + 1).width = w));
   return ws;
 }
 
